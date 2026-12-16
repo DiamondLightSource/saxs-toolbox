@@ -1,0 +1,19 @@
+# Changes here will be overwritten by Copier
+_commit: 5.6.0
+_src_path: https://github.com/DiamondLightSource/python-copier-template.git
+author_email: christopher.brasnett@diamond.ac.uk
+author_name: Christopher Brasnett
+component_lifecycle: experimental
+component_owner: Christopher Brasnett
+component_type: library
+description: saxs toolbox
+distribution_name: saxs-toolbox
+docker: true
+docs_type: README
+git_platform: github.com
+github_org: DiamondLightSource
+package_name: saxs_toolbox
+pypi: true
+repo_name: saxs-toolbox
+strict_typing: false
+type_checker: pyright

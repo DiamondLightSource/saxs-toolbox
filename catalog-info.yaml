@@ -1,0 +1,10 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: saxs-toolbox
+  title: saxs-toolbox
+  description: saxs toolbox
+spec:
+  type: library
+  lifecycle: experimental
+  owner: Christopher Brasnett
