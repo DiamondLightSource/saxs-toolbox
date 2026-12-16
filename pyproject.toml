@@ -6,14 +6,17 @@ build-backend = "setuptools.build_meta"
 name = "saxs-toolbox"
 classifiers = [
     "Development Status :: 3 - Alpha",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
 ]
 description = "saxs toolbox"
 dependencies = [
-    "modacor",
+    # Needs FramewiseIndexedAverager, which is not in PyPI modacor 1.17.1.
+    # Resolved from [tool.uv.sources] below until it is released upstream.
+    "modacor>=1.17.1",
+    "h5py",
+    "hdf5plugin",  # decompression filters for the Eiger detector data
     "pydantic",
     "matplotlib",
     "numpy",
@@ -26,7 +29,7 @@ dynamic = ["version"]
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"  # modacor requires Python 3.12+
 
 [dependency-groups]
 dev = [
@@ -53,6 +56,17 @@ name = "Christopher Brasnett"
 # Minimum uv to fix eMudhra CA cert incident (see discuss.python.org/t/109576)
 required-version = ">=0.13.5"
 
+[tool.uv.sources]
+# TODO: local development only. This path does not exist in CI or in the
+# Docker build. Before release, replace it with a pinned commit of the fork, e.g.
+#   modacor = { git = "https://github.com/csbrasnett/MoDaCor", rev = "<sha>" }
+# or remove this entry once an upstream modacor release includes
+# FramewiseIndexedAverager.
+modacor = { path = "../modacor/MoDaCor", editable = true }
+
+[tool.setuptools.package-data]
+saxs_toolbox = ["pipelines/*.yaml", "config/*.yaml"]
+
 [tool.setuptools_scm]
 version_file = "src/saxs_toolbox/_version.py"
 
@@ -68,7 +82,10 @@ addopts = """
 # https://iscinumpy.gitlab.io/post/bound-version-constraints/#watch-for-warnings
 filterwarnings = "error"
 # Doctest python code in docs, python code in src docstrings, test functions in tests
-testpaths = "docs src tests"
+testpaths = "src tests"
+markers = [
+    "integration: needs the B21 example data and the MoDaCor fork (skipped if absent)",
+]
 
 [tool.coverage.run]
 patch = ["subprocess"]
