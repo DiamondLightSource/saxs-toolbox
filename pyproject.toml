@@ -12,7 +12,16 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
 ]
 description = "saxs toolbox"
-dependencies = [] # Add project dependencies here, e.g. ["click", "numpy"]
+dependencies = [
+    "modacor",
+    "pydantic",
+    "matplotlib",
+    "numpy",
+    "scipy",
+    "lmfit",
+    "pyfai",
+    "httpx",
+]
 dynamic = ["version"]
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -49,7 +58,7 @@ version_file = "src/saxs_toolbox/_version.py"
 
 [tool.pyright]
 typeCheckingMode = "standard"
-reportMissingImports = false # Ignore missing stubs in imported modules
+reportMissingImports = false  # Ignore missing stubs in imported modules
 
 [tool.pytest.ini_options]
 # Run pytest with all our checkers, and don't spam us with massive tracebacks on error
@@ -77,11 +86,7 @@ env_list = ["pre-commit", "type-checking", "tests"]
 [tool.tox.env_run_base]
 # Pass all environment variables to the test environments
 passenv = ["*"]
-allowlist_externals = [
-    "pyright",
-    "pytest",
-    "pre-commit",
-]
+allowlist_externals = ["pyright", "pytest", "pre-commit"]
 
 [tool.tox.env.pre-commit]
 description = "Run pre-commit on all files"
