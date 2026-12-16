@@ -1,0 +1,224 @@
+# Port of the DAWN processing chain recorded in
+#   data/processing/processing_pipeline_140926.nxs  (DAWN, 2023-11-29T12:09Z)
+#
+# DAWN op | DAWN operation                        | MoDaCor step(s)
+# --------+---------------------------------------+------------------------------------
+#   0     | Import Detector Calibration           | PD_static_signal, PC_static, GX_static
+#   1     | Set Poisson Error                     | PU_sample
+#   2     | Import Mask From File                 | PD_static_mask, CP_static_sample
+#   3     | Threshold Mask lower=-0.1 upper=1e6   | TM_sample, BM_sample_mask
+#   4     | Mask Outliers in Q scale=15, high     | NOT PORTED (no MoDaCor module yet)
+#   5     | Divide by /entry1/It/data             | DV_sample_it
+#   6     | Solid Angle Correction                | SA_sample
+#   7     | Azimuthal Integration (Q, linear,     | IP_static, AV_sample, CU_sample_q
+#         |   0.0045-0.34, no pixel splitting)    |
+#   8     | Remove NaNs                           | not needed: grid has no empty bins
+#   9     | Multiply by Scalar 174.21121487575917 | MU_dawn_scale
+#  10     | Export to Text File                   | runtime sink / --write-path
+#
+# Sources to register at runtime:
+#   sample         raw B21 GDA NeXus master, e.g. b21-478803.nxs
+#   calibration    processing/calibration_file_140926.nxs
+#   mask           processing/mask_file_140926.nxs (1 = masked, MoDaCor convention)
+#   normalization  file holding /modacor/normalization/It = /entry1/It/data
+#                  reshaped (1, n_frames) -> (1, n_frames, 1, 1), units 'count',
+#                  so it broadcasts over detector y/x (MoDaCor uses strict numpy
+#                  broadcasting and has no reshape-on-read). Create it with
+#                  b21_it_sidecar.py in this folder.
+#   defaults       ../config/B21_DAWN_constants.yaml
+#
+# See reduction.md in this folder for the step-by-step DAWN mapping.
+#
+# Validated against DAWN's b21-478803_processed_261125_155332.nxs, frames 0-1:
+# median ratio 1.0007, 5-95% band 0.99999-1.0018, max deviation 0.16 DAWN sigma;
+# propagated errors agree to within 0.3%.
+name: B21 DAWN cross-check (processing_pipeline_140926)
+description: >-
+  Frame-wise B21 SAXS reduction reproducing the recorded DAWN chain: Poisson
+  errors, file mask plus threshold mask, division by the It beamstop monitor,
+  solid-angle correction, linear 2560-bin azimuthal integration over
+  0.0045-0.34 1/angstrom, and the DAWN absolute-intensity scalar. Each frame
+  is reduced independently, giving DAWN's (1, n_frames, 2560) layout. DAWN's
+  'Mask Outliers in Q' is not reproduced.
+steps:
+  # ------------------------------------------------------------------ inputs
+  PD_sample:
+    module: AppendProcessingData
+    short_title: Load B21 detector frames
+    requires_steps: []
+    configuration:
+      processing_key: sample
+      databundle_output_key: signal
+      signal_location: sample::/entry1/instrument/detector/data
+      units_override: count
+      rank_of_data: 2
+
+  PD_static_signal:
+    module: AppendProcessingData
+    short_title: Load calibration image shape
+    requires_steps: []
+    configuration:
+      processing_key: static
+      databundle_output_key: signal
+      signal_location: calibration::/entry1/calibration_data/data
+      units_override: count
+      rank_of_data: 2
+
+  PD_static_mask:
+    module: AppendProcessingData
+    short_title: Load DAWN mask file
+    requires_steps: []
+    configuration:
+      processing_key: static
+      databundle_output_key: instrument_mask
+      signal_location: mask::/entry/mask/mask
+      units_override: dimensionless
+      rank_of_data: 2
+
+  # ------------------------------------------- DAWN op 0: fixed geometry
+  # module_origin 'corner' matches DAWN's pixel convention for this
+  # calibration; 'first_pixel_center' shifts Q by half a pixel and gives
+  # +/-2.5 % per-bin differences on this 2560-bin grid.
+  PC_static:
+    module: PixelCoordinates3D
+    short_title: Detector pixel coordinates
+    requires_steps: [PD_static_signal]
+    configuration:
+      with_processing_keys: [static]
+      detector_frame:
+        type: nexus
+        source: calibration
+        detector_path: /entry1/instrument/detector
+        module_origin: corner
+
+  GX_static:
+    module: XSGeometryFromPixelCoordinates
+    short_title: Q, Psi and solid-angle maps
+    requires_steps: [PC_static]
+    configuration:
+      with_processing_keys: [static]
+      detector_frame:
+        type: nexus
+        source: calibration
+        detector_path: /entry1/instrument/detector
+        module_origin: corner
+      sample_z_override:
+        value: 0.0
+        units: mm
+      photon_source: calibration::/entry1/calibration_sample/beam/incident_wavelength
+      photon_units_source: calibration::/entry1/calibration_sample/beam/incident_wavelength@units
+
+  # ---------------------------------- DAWN op 7 (binning): DAWN's Q grid
+  IP_static:
+    module: IndexByCoordinate
+    short_title: 2560 linear Q bins (DAWN grid)
+    requires_steps: [GX_static]
+    configuration:
+      # DAWN radialRange [0.0045, 0.34] with auto numberOfBins = 2560. DAWN
+      # reports linspace(0.0045, 0.34, 2560) as bin centres, so the edges sit
+      # half a step, (0.34 - 0.0045) / 2559 / 2, outside that range.
+      coordinate_key: Q
+      index_key: pixel_index
+      bin_min: 0.0044344470496287605
+      bin_max: 0.3400655529503713
+      bin_units: 1/angstrom
+      spacing: linear
+      n_bins: 2560
+      with_processing_keys: [static]
+
+  CP_static_sample:
+    module: CopyDataBundleKeys
+    short_title: Attach fixed mask and geometry
+    requires_steps: [PD_sample, PD_static_mask, IP_static]
+    configuration:
+      with_processing_keys: [sample, static]
+      data_keys: [instrument_mask, Q, Psi, Omega, pixel_index]
+      copy: false
+
+  # ---------------------------------------------- DAWN op 1: Poisson error
+  PU_sample:
+    module: PoissonUncertainties
+    short_title: Set Poisson error
+    requires_steps: [CP_static_sample]
+    configuration:
+      with_processing_keys: [sample]
+
+  # ------------------------------------ DAWN ops 2-3: file + threshold mask
+  TM_sample:
+    module: ThresholdMask
+    short_title: Threshold mask [-0.1, 1e6]
+    requires_steps: [PU_sample]
+    configuration:
+      with_processing_keys: [sample]
+      source_basedata_key: signal
+      target_mask_key: mask
+      lower_bound: -0.1
+      upper_bound: 1000000.0
+      mask_mode: outside
+
+  BM_sample_mask:
+    module: BitwiseOrMasks
+    short_title: Combine threshold and file masks
+    requires_steps: [TM_sample]
+    configuration:
+      with_processing_keys: [sample]
+      target_mask_key: mask
+      source_mask_keys: [instrument_mask]
+
+  # DAWN op 4 (Mask Outliers in Q, scale=15, high only) would go here.
+
+  # -------------------------------------------- DAWN op 5: divide by It
+  DV_sample_it:
+    module: Divide
+    short_title: Divide by It monitor
+    requires_steps: [BM_sample_mask]
+    configuration:
+      # DAWN DivideInternalDataOperation, datasetName=/entry1/It/data.
+      # It is an integrating monitor; like DAWN, no uncertainty is attached.
+      divisor_source: normalization::/modacor/normalization/It
+      divisor_units_source: normalization::/modacor/normalization/It@units
+      with_processing_keys: [sample]
+
+  # -------------------------------------------- DAWN op 6: solid angle
+  SA_sample:
+    module: SolidAngleCorrection
+    short_title: Divide by pixel solid angle
+    requires_steps: [DV_sample_it]
+    configuration:
+      # Both DAWN and MoDaCor divide by the absolute pixel solid angle (sr).
+      with_processing_keys: [sample]
+
+  # ---------------------------- DAWN op 7: frame-wise azimuthal integration
+  AV_sample:
+    module: FramewiseIndexedAverager
+    short_title: Frame-wise azimuthal integration
+    requires_steps: [SA_sample]
+    configuration:
+      with_processing_keys: [sample]
+      averaging_direction: azimuthal
+      mask_key: mask
+      # DAWN's non-splitting integration is an unweighted per-bin mean with
+      # errors propagated from the pixel errors (no scatter-based SEM).
+      use_signal_weights: false
+      use_signal_uncertainty_weights: false
+      uncertainty_weight_key: null
+      stats_keys: []
+
+  CU_sample_q:
+    module: ConvertUnits
+    short_title: Report Q in 1/angstrom
+    requires_steps: [AV_sample]
+    configuration:
+      with_processing_keys: [sample]
+      units:
+        Q: 1/angstrom
+
+  # ------------------------------------------ DAWN op 9: DAWN scalar
+  MU_dawn_scale:
+    module: Multiply
+    short_title: DAWN absolute-intensity scalar
+    requires_steps: [CU_sample_q]
+    configuration:
+      multiplier_source: defaults::dawn/absolute_intensity_factor/value
+      multiplier_units_source: defaults::dawn/absolute_intensity_factor/units
+      with_processing_keys: [sample]
