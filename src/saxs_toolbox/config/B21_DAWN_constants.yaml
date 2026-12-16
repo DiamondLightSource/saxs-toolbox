@@ -1,0 +1,6 @@
+# Constants for B21_DAWN_crosscheck.yaml (register as the 'defaults' YAML source).
+dawn:
+  # DAWN 'Multiply by Scalar' (op 9) as used in a processing_pipeline_DATE.nxs.
+  absolute_intensity_factor:
+    value: 174.21121487575917
+    units: dimensionless

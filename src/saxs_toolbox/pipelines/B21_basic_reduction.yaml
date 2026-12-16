@@ -16,18 +16,25 @@
 #   9     | Multiply by Scalar 174.21121487575917 | MU_dawn_scale
 #  10     | Export to Text File                   | runtime sink / --write-path
 #
-# Sources to register at runtime:
+# Packaged copy of MoDaCor-examples/DLS/B21/pipelines/B21_DAWN_crosscheck.yaml.
+# Only these header comments differ; do not change the steps without
+# re-validating against DAWN.
+#
+# Sources to register at runtime (saxs_toolbox.b21.reduce does this):
 #   sample         raw B21 GDA NeXus master, e.g. b21-478803.nxs
-#   calibration    processing/calibration_file_140926.nxs
-#   mask           processing/mask_file_140926.nxs (1 = masked, MoDaCor convention)
+#   calibration    calibration NeXus file, e.g. calibration_file_140926.nxs
+#   mask           mask NeXus file, e.g. mask_file_140926.nxs
+#                  (1 = masked, MoDaCor convention)
 #   normalization  file holding /modacor/normalization/It = /entry1/It/data
 #                  reshaped (1, n_frames) -> (1, n_frames, 1, 1), units 'count',
 #                  so it broadcasts over detector y/x (MoDaCor uses strict numpy
-#                  broadcasting and has no reshape-on-read). Create it with
-#                  b21_it_sidecar.py in this folder.
-#   defaults       ../config/B21_DAWN_constants.yaml
+#                  broadcasting and has no reshape-on-read). Written by
+#                  saxs_toolbox.b21.it_sidecar (CLI: saxs-toolbox b21-it-sidecar).
+#   defaults       constants YAML; the packaged default is
+#                  saxs_toolbox/config/B21_DAWN_constants.yaml
 #
-# See reduction.md in this folder for the step-by-step DAWN mapping.
+# See MoDaCor-examples/DLS/B21/pipelines/reduction.md for the step-by-step
+# DAWN mapping.
 #
 # Validated against DAWN's b21-478803_processed_261125_155332.nxs, frames 0-1:
 # median ratio 1.0007, 5-95% band 0.99999-1.0018, max deviation 0.16 DAWN sigma;
