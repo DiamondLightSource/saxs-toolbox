@@ -29,7 +29,10 @@ Files:
 - CLI: `saxs-toolbox b21-it-sidecar` and `saxs-toolbox b21-reduce`.
 
 Requirements:
-- MoDaCor must include `FramewiseIndexedAverager`, which is not in PyPI 1.17.1. For now `[tool.uv.sources]` points at the local fork checkout `../modacor/MoDaCor` (`csbrasnett/MoDaCor`, branch `csb-b21-local`). Before any release, pin it to a pushed commit of the fork or to an upstream release.
+- MoDaCor must include `FramewiseIndexedAverager`, which is not in PyPI 1.17.1. `[tool.uv.sources]` points at the local fork checkout `../modacor/MoDaCor` (`csbrasnett/MoDaCor`, branch `csb-b21-local`). This is intentional: the package is currently used only for local testing, with no deployment planned soon. Before any release, pin it to a pushed commit of the fork or to an upstream release. Until then, expect CI and the Docker build to fail on this path, and don't change it unless asked.
+
+Testing:
+- There is no integration test yet, on purpose. The user has not decided which dataset should be the reference. Do not add one until a dataset is chosen.
 - `hdf5plugin` is needed to read the Eiger data.
 
 #### TODO: chunked processing
