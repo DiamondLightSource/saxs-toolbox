@@ -10,6 +10,10 @@ per detector dimension: ``(1, n_frames, 1, 1)``. This module copies ``It`` into
 that layout at ``/modacor/normalization/It`` (units ``count``) in a separate
 file, leaving the raw data untouched. The result is registered as the
 pipeline's ``normalization`` source.
+
+TODO: This should eventually become deprecated once if the beamstop monitor is
+written with the correct dimensions somewhere, so a value can be readily
+associated with a frame.
 """
 
 from __future__ import annotations
