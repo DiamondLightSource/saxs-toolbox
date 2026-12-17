@@ -5,10 +5,7 @@
 
 # saxs_toolbox
 
-saxs toolbox
-
-This is where you should write a short paragraph that describes what your module does,
-how it does it, and why people should use it.
+Small-angle X-ray scattering (SAXS) tools for Diamond Light Source. 
 
 What            | Where
 :---:           | :---:
@@ -17,18 +14,4 @@ PyPI            | `pip install saxs-toolbox`
 Docker          | `docker run ghcr.io/diamondlightsource/saxs-toolbox:latest`
 Releases        | <https://github.com/DiamondLightSource/saxs-toolbox/releases>
 
-This is where you should put some images or code snippets that illustrate
-some relevant examples. If it is a library then you might put some
-introductory code here:
-
-```python
-from saxs_toolbox import __version__
-
-print(f"Hello saxs_toolbox {__version__}")
-```
-
-Or if it is a commandline tool then you might put some example commands here:
-
-```
-python -m saxs_toolbox --version
-```
+> **Status: development, not released.** The B21 pipeline currently requires a custom MoDaCor branch
